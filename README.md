@@ -186,18 +186,18 @@ The engine is designed around practical retail decisions:
 |---|---|---|
 | Walk-ins | Total shoppers observed | Available shopper traffic |
 | Relevant Shoppers | Shoppers matching the target consumer profile | Outlet relevance |
-| Category Shopper % | Relevant Shoppers ÷ Walk-ins | Share of traffic that is commercially relevant |
+| Category Shopper % | $\dfrac{\text{Relevant Shoppers}}{\text{Walk-ins}}$ | Share of traffic that is commercially relevant |
 | Interactions | Relevant shoppers engaged by promoter | Engagement volume |
-| Interaction Rate | Interactions ÷ Relevant Shoppers | Promoter engagement effectiveness |
+| Interaction Rate | $\dfrac{\text{Interactions}}{\text{Relevant Shoppers}}$ | Promoter engagement effectiveness |
 | Samples | Samples / trials delivered | Trial-generation activity |
-| Sampling Rate | Samples ÷ Interactions | Movement from engagement to trial |
+| Sampling Rate | $\dfrac{\text{Samples}}{\text{Interactions}}$ | Movement from engagement to trial |
 | Buyers | Shoppers who purchased | Conversion output |
-| Conversion | Buyers ÷ Interactions | Effectiveness of promoter interaction |
+| Conversion | $\dfrac{\text{Buyers}}{\text{Interactions}}$ | Effectiveness of promoter interaction |
 | Offtake | Quantity sold | Core sales output |
 | Mandays | Promoter × outlet × working day | Deployment denominator |
-| Offtake / Manday | Offtake ÷ Mandays | Promoter/store productivity |
-| Availability % | Available eligible SKU-outlet-days ÷ eligible SKU-outlet-days | Inventory health |
-| Stockout Intensity | Stockout observations ÷ eligible SKU-outlet-days | Availability failure intensity |
+| Offtake / Manday | $\dfrac{\text{Offtake}}{\text{Mandays}}$ | Promoter/store productivity |
+| Availability % | $\dfrac{\text{Available eligible SKU-outlet-days}}{\text{Eligible SKU-outlet-days}}$ | Inventory health |
+| Stockout Intensity | $\dfrac{\text{Stockout observations}}{\text{Eligible SKU-outlet-days}}$ | Availability failure intensity |
 
 See [`docs/KPI_DICTIONARY.md`](docs/KPI_DICTIONARY.md) for the detailed KPI definitions.
 
@@ -261,34 +261,31 @@ The workflow is designed so the recurring business output can be automated rathe
 
 ```text
 traya-retail-intelligence/
-│
-├── README.md
-├── .gitignore
-│
+├── .github/workflows/      # scheduled weekly run
+├── apps_script/            # Google Apps Script helpers
 ├── data/
-│   └── ... synthetic / sample inputs
-│
-├── src/
-│   └── ... analytics and reporting logic
-│
-├── scripts/
-│   └── ... pipeline / execution scripts
-│
-├── notebooks/
-│   └── ... exploratory analysis, where applicable
-│
+│   └── traya_input.xlsx    # synthetic store-day input
+├── docs/
+│   ├── KPI_DICTIONARY.md
+│   └── images/
+│       ├── conversion-funnel.png
+│       └── outlet-opportunity-matrix.png
+├── output/                 # chart and email previews
 ├── outputs/
 │   └── email_flash/
 │       └── sample_weekly_performance_flash.html
-│
-└── docs/
-    ├── KPI_DICTIONARY.md
-    └── images/
-        ├── conversion-funnel.png
-        └── outlet-opportunity-matrix.png
+├── analytics.py            # KPI and diagnosis logic
+├── app.py                  # entry point
+├── data_loader.py          # reads and checks the input data
+├── renderer.py             # builds the HTML email
+├── send_email.py           # sends the weekly email
+├── Dockerfile
+├── Procfile
+├── requirements.txt
+├── .env.example
+└── README.md
 ```
 
-> The exact code folders in the repository remain the source of truth. Raw / confidential business files should never be committed.
 
 ---
 
@@ -354,7 +351,7 @@ The project is designed as a Python-based analysis and reporting workflow.
 A typical local workflow is:
 
 ```bash
-git clone https://github.com/Kruze-13/traya-retail-intelligence.git
+git clone https://github.com/KishanDMajithia/traya-retail-intelligence.git
 cd traya-retail-intelligence
 
 python -m venv .venv
@@ -423,4 +420,4 @@ The emphasis is deliberately on **business analytics + automation**, not on usin
 **Kishan D Majithia**  
 Data Analytics | Business Intelligence | Automation
 
-GitHub: [Kruze-13](https://github.com/Kruze-13)
+GitHub: [KishanDMajithia](https://github.com/KishanDMajithia)
