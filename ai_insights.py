@@ -245,34 +245,77 @@ def rule_based_summary(facts):
 # 5. Main entry point used by app.py
 # ---------------------------------------------------------------------------
 
+RETRY_CODES = {429, 500, 503}      # busy or rate-limited: worth trying again
+STOP_CODES = {400, 401, 403}       # bad key or request: other models will fail too
+FALLBACK_MODEL = "gemini-3.1-flash-lite"
+
+
+def _models_to_try():
+    main = os.getenv("GEMINI_MODEL", DEFAULT_MODEL)
+    backup = os.getenv("GEMINI_FALLBACK_MODEL", FALLBACK_MODEL)
+    return [main] if not backup or backup == main else [main, backup]
+
+
+def ask_gemini(facts, api_key):
+    """Try each model a few times. Return (reply_text, model) or raise the last error.
+
+    Busy (503) and rate-limit (429) errors are retried after a short wait
+    (2 s, then 4 s). If a model still fails, the backup model is tried.
+    """
+    tries = int(os.getenv("GEMINI_RETRIES", "3"))
+    last_error = None
+    for model in _models_to_try():
+        for attempt in range(1, tries + 1):
+            print(f"Calling Gemini ({model}), try {attempt} of {tries}...", flush=True)
+            started = time.monotonic()
+            try:
+                text = call_gemini(facts, api_key, model)
+                print(f"Gemini ({model}) answered in {time.monotonic() - started:.1f} s", flush=True)
+                return text, model
+            except urllib.error.HTTPError as exc:
+                if not hasattr(exc, "summary"):   # the error body can only be read once
+                    exc.summary = describe_http_error(exc, api_key)
+                last_error = exc
+                print(f"  {exc.summary}", flush=True)
+                if exc.code in STOP_CODES:
+                    raise
+                if exc.code not in RETRY_CODES:
+                    break                      # e.g. 404: this model name won't work, try the backup
+            except (urllib.error.URLError, TimeoutError) as exc:
+                last_error = exc
+                print(f"  {type(exc).__name__} after {time.monotonic() - started:.0f} s", flush=True)
+                break                          # don't wait 90 s again on the same model
+            if attempt < tries:
+                time.sleep(2 ** attempt)
+    raise last_error
+
+
 def generate_summary(result):
-    """Return {'bullets': [...], 'source': 'gemini' | 'rule-based', 'note': str}."""
+    """Return {'bullets', 'source': 'gemini' | 'rule-based', 'model', 'note'}."""
     facts = build_facts(result)
     api_key = os.getenv("GEMINI_API_KEY", "").strip()
 
-    if not api_key:
-        return {"bullets": rule_based_summary(facts), "source": "rule-based",
-                "note": "GEMINI_API_KEY not set"}
+    def fallback(note):
+        return {"bullets": rule_based_summary(facts), "source": "rule-based", "model": None, "note": note}
 
-    model = os.getenv("GEMINI_MODEL", DEFAULT_MODEL)
-    print(f"Calling Gemini ({model})...", flush=True)
-    started = time.monotonic()
+    if not api_key:
+        return fallback("GEMINI_API_KEY not set")
+
     try:
-        bullets = parse_bullets(call_gemini(facts, api_key, model))
-        print(f"Gemini answered in {time.monotonic() - started:.1f} s", flush=True)
+        text, model = ask_gemini(facts, api_key)
+        bullets = parse_bullets(text)
     except urllib.error.HTTPError as exc:
-        return {"bullets": rule_based_summary(facts), "source": "rule-based",
-                "note": f"Gemini call failed: {describe_http_error(exc, api_key)}"}
+        return fallback(f"Gemini call failed: {getattr(exc, 'summary', exc.code)}")
     except (urllib.error.URLError, TimeoutError, KeyError, IndexError, ValueError) as exc:
-        return {"bullets": rule_based_summary(facts), "source": "rule-based",
-                "note": f"Gemini call failed: {type(exc).__name__} after {time.monotonic() - started:.0f} s"}
+        return fallback(f"Gemini call failed: {type(exc).__name__}")
 
     bad = unsupported_numbers(bullets, facts)
     if not bullets or bad:
-        return {"bullets": rule_based_summary(facts), "source": "rule-based",
-                "note": f"AI text rejected, unsupported numbers: {bad}" if bad else "AI returned no text"}
+        return fallback(f"AI text from {model} rejected, unsupported numbers: {bad}" if bad
+                        else f"{model} returned no text")
 
-    return {"bullets": bullets, "source": "gemini", "note": "All numbers checked against the data"}
+    return {"bullets": bullets, "source": "gemini", "model": model,
+            "note": f"{model}; all numbers checked against the data"}
 
 
 if __name__ == "__main__":
