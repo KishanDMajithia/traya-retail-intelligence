@@ -24,6 +24,7 @@ Run on its own to preview the summary:
 import json
 import os
 import re
+import time
 import urllib.error
 import urllib.request
 
@@ -124,16 +125,36 @@ def build_facts(result):
 # 2. Ask Gemini for the summary
 # ---------------------------------------------------------------------------
 
-def call_gemini(facts, api_key, model=None, timeout=30):
+def _thinking_config(model):
+    """Keep thinking low so the reply comes back fast.
+
+    Gemini 3 and newer use thinkingLevel; Gemini 2.5 uses thinkingBudget
+    (0 turns thinking off on 2.5 Flash). Set GEMINI_THINKING_LEVEL to an
+    empty value to send nothing and use the model's default.
+    """
+    level = os.getenv("GEMINI_THINKING_LEVEL", "low").strip()
+    if not level:
+        return None
+    if model.startswith("gemini-2.5"):
+        return {"thinkingBudget": 0} if "flash" in model else None
+    return {"thinkingLevel": level}
+
+
+def call_gemini(facts, api_key, model=None, timeout=None):
     """Send the fact sheet to Gemini and return the reply text."""
     model = model or os.getenv("GEMINI_MODEL", DEFAULT_MODEL)
+    timeout = timeout or float(os.getenv("GEMINI_TIMEOUT", "90"))
+    generation_config = {"temperature": 0.2, "maxOutputTokens": 1024}
+    thinking = _thinking_config(model)
+    if thinking:
+        generation_config["thinkingConfig"] = thinking
     body = {
         "systemInstruction": {"parts": [{"text": SYSTEM_PROMPT}]},
         "contents": [{
             "role": "user",
             "parts": [{"text": "Weekly data (JSON):\n" + json.dumps(facts, indent=2)}],
         }],
-        "generationConfig": {"temperature": 0.2, "maxOutputTokens": 1024},
+        "generationConfig": generation_config,
     }
     request = urllib.request.Request(
         GEMINI_URL.format(model=model),
@@ -233,14 +254,18 @@ def generate_summary(result):
         return {"bullets": rule_based_summary(facts), "source": "rule-based",
                 "note": "GEMINI_API_KEY not set"}
 
+    model = os.getenv("GEMINI_MODEL", DEFAULT_MODEL)
+    print(f"Calling Gemini ({model})...", flush=True)
+    started = time.monotonic()
     try:
-        bullets = parse_bullets(call_gemini(facts, api_key))
+        bullets = parse_bullets(call_gemini(facts, api_key, model))
+        print(f"Gemini answered in {time.monotonic() - started:.1f} s", flush=True)
     except urllib.error.HTTPError as exc:
         return {"bullets": rule_based_summary(facts), "source": "rule-based",
                 "note": f"Gemini call failed: {describe_http_error(exc, api_key)}"}
     except (urllib.error.URLError, TimeoutError, KeyError, IndexError, ValueError) as exc:
         return {"bullets": rule_based_summary(facts), "source": "rule-based",
-                "note": f"Gemini call failed: {type(exc).__name__}"}
+                "note": f"Gemini call failed: {type(exc).__name__} after {time.monotonic() - started:.0f} s"}
 
     bad = unsupported_numbers(bullets, facts)
     if not bullets or bad:
