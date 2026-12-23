@@ -3,6 +3,7 @@ from flask import Flask, request, jsonify
 from data_loader import load_traya_data
 from analytics import analyze
 from renderer import render
+from ai_insights import generate_summary
 
 app=Flask(__name__)
 
@@ -18,7 +19,10 @@ def report():
     if not authorized(): return jsonify({'error':'unauthorized'}),401
     cadence=request.args.get('cadence','weekly').lower()
     if cadence not in ('daily','weekly'): cadence='weekly'
-    df,source=load_traya_data(); result=analyze(df,cadence); payload=render(result,cadence); payload['source_file']=source; payload['cadence']=cadence
+    df,source=load_traya_data(); result=analyze(df,cadence)
+    result['ai_summary']=generate_summary(result)
+    payload=render(result,cadence); payload['source_file']=source; payload['cadence']=cadence
+    payload['ai_summary']=result['ai_summary']
     return jsonify(payload)
 
 

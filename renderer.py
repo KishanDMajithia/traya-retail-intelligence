@@ -153,6 +153,22 @@ def _table(df, columns, empty='No material exceptions in this period.'):
     return ''.join(out)
 
 
+def _ai_summary_html(a):
+    """Bullet summary at the top of the email (from ai_insights.py)."""
+    summary = a.get('ai_summary')
+    if not summary or not summary.get('bullets'):
+        return ''
+    items = ''.join(
+        f'<li style="margin:0 0 7px 0;font-size:13px;line-height:19px;color:{TEXT};">{html.escape(b)}</li>'
+        for b in summary['bullets'])
+    inner = f'<ul style="margin:4px 0 0 0;padding:0 14px 0 26px;">{items}</ul>'
+    if summary.get('source') == 'gemini':
+        subtitle = 'Written by AI (Google Gemini) from the numbers below. Every number was checked against the data.'
+    else:
+        subtitle = 'Rule-based summary of the numbers below.'
+    return _section('Summary', subtitle, inner)
+
+
 def render(a, cadence):
     k = a['kpis']
     p = a['prev_kpis']
@@ -299,6 +315,8 @@ def render(a, cadence):
           </table>
 
           {kpi_html}
+
+          {_ai_summary_html(a)}
 
           {_section('1 · What requires action?', 'Weak conversion isolated by promoter engagement, conversion quality and availability.', action_table)}
 
