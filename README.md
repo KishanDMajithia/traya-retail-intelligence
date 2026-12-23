@@ -165,6 +165,51 @@ This is a key part of the project: insights are delivered in a format stakeholde
 
 ---
 
+## AI-Written Weekly Summary
+
+The weekly email now opens with 3 to 5 short bullet points written by AI (Google Gemini). They say in plain English what needs action, what is going well and where to grow, so a manager can read the top of the email and know what to do.
+
+**How it works** ([`ai_insights.py`](ai_insights.py)):
+
+1. The analytics engine calculates the KPIs and outlet tables as before.
+2. A small fact sheet of rounded numbers (network KPIs, outlets needing action, stock risks, outlets to scale) is sent to Gemini. Raw store-day rows are never sent.
+3. Gemini is told to use only those numbers and outlet IDs, and to treat engagement links as signals, not proof.
+4. **Number check:** every number in the AI reply is compared with the fact sheet. If the AI writes a number that is not in the data, its text is rejected.
+5. If there is no API key, the call fails or the check fails, a rule-based summary is used, so the email is always sent.
+
+**Run it:**
+
+1. Get a Gemini API key from Google AI Studio (steps: [Using Gemini API keys](https://ai.google.dev/gemini-api/docs/api-key)).
+2. Set it as an environment variable (never commit it to GitHub):
+
+   Windows (PowerShell):
+
+   ```powershell
+   $env:GEMINI_API_KEY="your-key"
+   ```
+
+   macOS / Linux:
+
+   ```bash
+   export GEMINI_API_KEY="your-key"
+   ```
+
+3. Preview the summary on the sample data:
+
+   ```bash
+   python ai_insights.py
+   ```
+
+4. For the scheduled GitHub Actions run, add the key as a repository secret named `GEMINI_API_KEY`.
+
+The model can be changed with `GEMINI_MODEL` (default `gemini-3.8-flash`). Tests for the number check and the fallback use a mocked Gemini reply, so they need no key:
+
+```bash
+python -m unittest discover tests
+```
+
+---
+
 ## Business Questions Answered
 
 The engine is designed around practical retail decisions:
@@ -251,6 +296,7 @@ The workflow is designed so the recurring business output can be automated rathe
 | Data input / working format | Excel / CSV |
 | Visual output | HTML, CSS, generated charts |
 | Reporting | Responsive HTML email |
+| AI summary | Google Gemini API, with a number check and rule-based fallback |
 | Automation | Google Cloud Run, Google Apps Script |
 | File management / integration | Google Drive API |
 | Version control | Git, GitHub |
@@ -274,6 +320,8 @@ traya-retail-intelligence/
 ├── outputs/
 │   └── email_flash/
 │       └── sample_weekly_performance_flash.html
+├── tests/                  # tests for the AI summary
+├── ai_insights.py          # AI-written summary with number check
 ├── analytics.py            # KPI and diagnosis logic
 ├── app.py                  # entry point
 ├── data_loader.py          # reads and checks the input data
@@ -387,7 +435,8 @@ This portfolio project demonstrates the ability to:
 - combine demand and availability signals,
 - convert analysis into outlet-level actions,
 - automate recurring reporting,
-- communicate insights through a stakeholder-ready output.
+- communicate insights through a stakeholder-ready output,
+- use AI safely, with its numbers checked against the data.
 
 The emphasis is deliberately on **business analytics + automation**, not on using complexity for its own sake.
 
@@ -410,8 +459,8 @@ The emphasis is deliberately on **business analytics + automation**, not on usin
 - experiment / test-control framework for promoter interventions,
 - automated anomaly alerts,
 - historical outlet opportunity tracking,
-- automated narrative insight generation,
-- CI tests for KPI logic and input-schema validation.
+- CI tests for KPI logic and input-schema validation,
+- AI answers to follow-up questions about an outlet (for example, "why is HC-027 flagged?").
 
 ---
 
