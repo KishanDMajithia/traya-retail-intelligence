@@ -175,7 +175,8 @@ The weekly email now opens with 3 to 5 short bullet points written by AI (Google
 2. A small fact sheet of rounded numbers (network KPIs, outlets needing action, stock risks, outlets to scale) is sent to Gemini. Raw store-day rows are never sent.
 3. Gemini is told to use only those numbers and outlet IDs, and to treat engagement links as signals, not proof.
 4. **Number check:** every number in the AI reply is compared with the fact sheet. If the AI writes a number that is not in the data, its text is rejected.
-5. If there is no API key, the call fails or the check fails, a rule-based summary is used, so the email is always sent.
+5. If Gemini is busy (error 503) or rate-limited (429), the call is tried again up to 3 times, then the lighter `gemini-3.1-flash-lite` model is tried.
+6. If there is no API key, every call fails or the check fails, a rule-based summary is used, so the email is always sent.
 
 **Run it:**
 

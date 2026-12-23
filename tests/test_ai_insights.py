@@ -74,6 +74,33 @@ class AiSummaryTests(unittest.TestCase):
         self.assertIn("HTTP 404 NOT_FOUND", summary["note"])
         self.assertNotIn("SECRET", summary["note"])
 
+    def test_busy_model_retries_then_uses_backup_model(self):
+        import io, urllib.error
+        top = FACTS["outlets_needing_action"][0]
+        good = f"- {top['outlet']} needs action: conversion {top['conversion']}."
+
+        def busy():
+            return urllib.error.HTTPError("url", 503, "Unavailable", {}, io.BytesIO(
+                b'{"error": {"status": "UNAVAILABLE", "message": "high demand"}}'))
+
+        calls = []
+
+        def fake_call(facts, key, model):
+            calls.append(model)
+            if model == "gemini-3.5-flash":
+                raise busy()
+            return good
+
+        env = {"GEMINI_API_KEY": "test", "GEMINI_MODEL": "gemini-3.5-flash",
+               "GEMINI_FALLBACK_MODEL": "gemini-3.1-flash-lite", "GEMINI_RETRIES": "3"}
+        with mock.patch.dict(os.environ, env), \
+                mock.patch.object(ai_insights, "call_gemini", side_effect=fake_call), \
+                mock.patch.object(ai_insights.time, "sleep"):
+            summary = ai_insights.generate_summary(RESULT)
+        self.assertEqual(calls, ["gemini-3.5-flash"] * 3 + ["gemini-3.1-flash-lite"])
+        self.assertEqual(summary["source"], "gemini")
+        self.assertEqual(summary["model"], "gemini-3.1-flash-lite")
+
 
 if __name__ == "__main__":
     unittest.main()

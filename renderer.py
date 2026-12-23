@@ -163,7 +163,7 @@ def _ai_summary_html(a):
         for b in summary['bullets'])
     inner = f'<ul style="margin:4px 0 0 0;padding:0 14px 0 26px;">{items}</ul>'
     if summary.get('source') == 'gemini':
-        subtitle = 'Written by AI (Google Gemini) from the numbers below. Every number was checked against the data.'
+        subtitle = f"Written by AI (Google Gemini, {summary.get('model') or 'Gemini'}) from the numbers below. Every number was checked against the data."
     else:
         subtitle = 'Rule-based summary of the numbers below.'
     return _section('Summary', subtitle, inner)
