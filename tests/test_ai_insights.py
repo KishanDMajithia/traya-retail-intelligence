@@ -64,6 +64,16 @@ class AiSummaryTests(unittest.TestCase):
             summary = ai_insights.generate_summary(RESULT)
         self.assertEqual(summary["source"], "rule-based")
 
+    def test_http_error_shows_status_and_hides_key(self):
+        import io, urllib.error
+        body = b'{"error": {"code": 404, "status": "NOT_FOUND", "message": "models/x is not found. key=SECRET"}}'
+        err = urllib.error.HTTPError("url", 404, "Not Found", {}, io.BytesIO(body))
+        with mock.patch.dict(os.environ, {"GEMINI_API_KEY": "SECRET"}), \
+                mock.patch.object(ai_insights, "call_gemini", side_effect=err):
+            summary = ai_insights.generate_summary(RESULT)
+        self.assertIn("HTTP 404 NOT_FOUND", summary["note"])
+        self.assertNotIn("SECRET", summary["note"])
+
 
 if __name__ == "__main__":
     unittest.main()

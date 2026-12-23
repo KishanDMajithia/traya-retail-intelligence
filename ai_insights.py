@@ -30,7 +30,7 @@ import urllib.request
 import pandas as pd
 
 GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
-DEFAULT_MODEL = "gemini-3.8-flash"
+DEFAULT_MODEL = "gemini-3.5-flash"  # listed with a free tier on Google's pricing page
 
 SYSTEM_PROMPT = """You are a retail analyst writing the opening summary of a weekly
 performance email for sales managers.
@@ -148,6 +148,24 @@ def call_gemini(facts, api_key, model=None, timeout=30):
     return "\n".join(p.get("text", "") for p in parts if not p.get("thought")).strip()
 
 
+def describe_http_error(exc, api_key=""):
+    """Short, safe description of a Gemini HTTP error: status code and reason.
+
+    Common ones: 400 INVALID_ARGUMENT (bad key or request), 403 PERMISSION_DENIED,
+    404 NOT_FOUND (model name), 429 RESOURCE_EXHAUSTED (free-tier limit).
+    """
+    status, message = "", ""
+    try:
+        error = json.loads(exc.read().decode("utf-8")).get("error", {})
+        status, message = error.get("status", ""), error.get("message", "")
+    except Exception:
+        pass
+    text = f"HTTP {exc.code} {status} {message}".strip()
+    if api_key:
+        text = text.replace(api_key, "***")
+    return text[:200]
+
+
 def parse_bullets(text):
     """Turn the model's reply into a clean list of bullet strings."""
     bullets = []
@@ -217,6 +235,9 @@ def generate_summary(result):
 
     try:
         bullets = parse_bullets(call_gemini(facts, api_key))
+    except urllib.error.HTTPError as exc:
+        return {"bullets": rule_based_summary(facts), "source": "rule-based",
+                "note": f"Gemini call failed: {describe_http_error(exc, api_key)}"}
     except (urllib.error.URLError, TimeoutError, KeyError, IndexError, ValueError) as exc:
         return {"bullets": rule_based_summary(facts), "source": "rule-based",
                 "note": f"Gemini call failed: {type(exc).__name__}"}

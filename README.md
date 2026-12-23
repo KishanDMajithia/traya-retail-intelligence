@@ -208,7 +208,7 @@ The weekly email now opens with 3 to 5 short bullet points written by AI (Google
 
 5. For the scheduled GitHub Actions run, add the key as a repository secret named `GEMINI_API_KEY`.
 
-The model can be changed with `GEMINI_MODEL` (default `gemini-3.8-flash`). Tests for the number check and the fallback use a mocked Gemini reply, so they need no key:
+The model can be changed with `GEMINI_MODEL` (default `gemini-3.5-flash`, which has a free tier). Tests for the number check and the fallback use a mocked Gemini reply, so they need no key:
 
 ```bash
 python -m unittest discover tests
