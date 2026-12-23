@@ -234,7 +234,11 @@ if __name__ == "__main__":
 
     path = os.getenv("LOCAL_DATA_PATH", "data/traya_input.xlsx")
     sheet = os.getenv("TRAYA_SHEET_NAME", "Traya Hair Care")
-    summary = generate_summary(analyze(pd.read_excel(path, sheet_name=sheet, header=4)))
+    try:
+        data = pd.read_excel(path, sheet_name=sheet, header=4)
+    except ImportError:
+        raise SystemExit("Missing package. Run: pip install -r requirements.txt")
+    summary = generate_summary(analyze(data))
     print(f"Source: {summary['source']} ({summary['note']})\n")
     for b in summary["bullets"]:
         print(f"- {b}")

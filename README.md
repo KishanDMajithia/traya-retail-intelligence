@@ -194,13 +194,19 @@ The weekly email now opens with 3 to 5 short bullet points written by AI (Google
    export GEMINI_API_KEY="your-key"
    ```
 
-3. Preview the summary on the sample data:
+3. Install the packages once (no extra package is needed for Gemini; the call uses Python's built-in `urllib`):
+
+   ```bash
+   pip install -r requirements.txt
+   ```
+
+4. Preview the summary on the sample data:
 
    ```bash
    python ai_insights.py
    ```
 
-4. For the scheduled GitHub Actions run, add the key as a repository secret named `GEMINI_API_KEY`.
+5. For the scheduled GitHub Actions run, add the key as a repository secret named `GEMINI_API_KEY`.
 
 The model can be changed with `GEMINI_MODEL` (default `gemini-3.8-flash`). Tests for the number check and the fallback use a mocked Gemini reply, so they need no key:
 
